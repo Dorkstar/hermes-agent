@@ -142,6 +142,35 @@ def _gated_confirm(self, command, key, *, title, detail, choices, unchanged, alw
     return choice
 
 
+def connection_launch_lines(target: dict) -> list[str]:
+    launch = target.get("launch")
+    if not isinstance(launch, dict) or not launch.get("target"):
+        return []
+    key = "cli.connect.launch_runs" if launch.get("kind") == "stdio" else "cli.connect.launch_connects_to"
+    lines = [t(key, target=launch["target"])]
+    if launch.get("previous_target"):
+        lines.append(t("cli.connect.launch_previously", target=launch["previous_target"]))
+    if launch.get("cwd"):
+        lines.append(t("cli.connect.launch_working_dir", cwd=launch["cwd"]))
+    if launch.get("env"):
+        lines.append(t("cli.connect.launch_env", vars=", ".join(str(k) for k in launch["env"])))
+    return lines
+
+
+def connection_primary_label(target: dict) -> str:
+    action = str(target.get("action") or "")
+    if action == "install" and target.get("update"):
+        return t("cli.connect.button_update")
+    keys = {
+        "install": "cli.connect.button_install",
+        "enable": "cli.connect.button_enable",
+        "disable": "cli.connect.button_disable",
+        "remove": "cli.connect.button_remove",
+        "authorize": "cli.connect.button_authorize",
+    }
+    return t(keys.get(action, "cli.connect.button_connect"))
+
+
 class CLIModalMixin:
     """Modal overlays for the interactive CLI: clarify, approval, sudo/secret capture, command
     palette, slash-confirm, external editor."""
@@ -939,8 +968,9 @@ class CLIModalMixin:
             return []
         target = state["target"]
         phase = state.get("phase")
-        buttons = f"{t('cli.connect.button_connect')}    {t('cli.connect.button_cancel')}"
+        buttons = f"{connection_primary_label(target)}    {t('cli.connect.button_cancel')}"
         lines = [t("cli.connect.set_up", name=target.get("name", ""))]
+        lines.extend(connection_launch_lines(target))
         if target.get("instructions"):
             lines.append(str(target["instructions"]))
         if phase == "form":
